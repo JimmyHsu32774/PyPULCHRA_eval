@@ -144,39 +144,3 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
         'rot_stat_coords': parse_rotomer_stat_coords_library(),
         'heavy_atoms': parse_heavy_atoms_library(use_residue_names, heavy_atoms_path),
     }
-
-
-# Author: Jimmy
-def parse_heavy_atoms_library(use_residue_names=True, path=HEAVY_ATOMS_FILE):
-    file_path = Path(path)
-    if file_path.suffix.lower() == '.zip':
-        with ZipFile(file_path) as zf:
-            data = zf.read('reference/heavy_atoms.h')
-            text = data.decode('utf-8')
-    else:
-        with open(file_path, 'r') as f:
-            text = f.read()
-
-    after_name = text.split('heavy_atoms[200]', 1)[1]
-    after_brace = after_name.split('{', 1)[1]
-    block = after_brace.split('}', 1)[0]
-
-    slots = re.findall(r'"[^"]*"|NULL', block)
-
-    atoms = {}
-    for i in range(len(RESIDUE_TYPE_NAMES)):
-        if use_residue_names:
-            key = RESIDUE_TYPE_NAMES[i]
-        else:
-            key = i
-
-        atom_list = []
-        start = i * 10
-        end = start + 10
-        for slot in slots[start:end]:
-            if slot != 'NULL':
-                name = slot.replace('"', '').strip()
-                atom_list.append(name)
-        atoms[key] = atom_list
-
-    return atoms
