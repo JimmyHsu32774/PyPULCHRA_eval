@@ -1,6 +1,7 @@
 from copy import deepcopy
 import numpy as np
 
+from .library import parse_backbone_library, parse_rotomer_libraries
 from .optimize import optimize_ca_stage
 from .reconstruct import rebuild_backbone, retrieve_rotamers, select_original_candidate
 
