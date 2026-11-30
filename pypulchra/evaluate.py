@@ -1,5 +1,6 @@
 """Candidate selection and structure evaluation helpers."""
 
+import math
 from numbers import Integral
 
 import numpy as np
@@ -60,8 +61,68 @@ def classify_selection(selected_error, candidate_errors, threshold):
 
 
 # Task: C4
+# Author: Caroline Rhoads
 def compare_stage_metrics(before, after, atol=1e-10):
-    pass
+    """C4: compare one matched residue before and after correction.
+    
+    Inputs:
+        before, after: dicts like {'rmsd': 0.1, 'contacts': 1}
+        atol: finite, nonnegative tolerance used to decide "tied"
+    
+    Returns:
+        {'rmsd_delta': after - before,
+         'contacts_delta': after - before,
+         'accuracy_change': 'improved' | 'worsened' | 'tied'}
+    
+    accuracy_change is decided by RMSD ONLY. Having fewer contacts does
+    not make a residue more accurate, so contacts are reported separately
+    and do not affect the label.
+    """
+
+    # atol means "absolute tolerance": changes smaller than atol are treated as no change, check validity:
+    # NOTE: I will need to fix this next line if numpy floats are passed in for atol, that will not pass the type check below
+    if (type(atol) != int and type(atol) != float) or not math.isfinite(atol) or atol < 0:
+        raise ValueError("atol must be a finite number >= 0 to run compare_stage_metrics(), numpy types do not pass this ValueError")
+
+    # before and after are both dicts with keys rmsd and contacts, check validity of input:
+    if not isinstance(before, dict):
+        raise ValueError("before input to compare_stage_metrics() must be a dictionary")
+    if 'rmsd' not in before or 'contacts' not in before:
+        raise ValueError("before input to compare_stage_metrics() must have the keys 'rmsd' and 'contacts'")
+    if not isinstance(after, dict):
+            raise ValueError("after input to compare_stage_metrics() must be a dictionary")
+    if 'rmsd' not in after or 'contacts' not in after:
+        raise ValueError("after input to compare_stage_metrics() must have the keys 'rmsd' and 'contacts'")
+
+    #values in before and after dict must be finite numbers > 0:
+    b4_rmsd = before['rmsd']
+    b4_contacts = before['contacts']
+    af_rmsd = after['rmsd']
+    af_contacts = after['contacts']
+    if (type(b4_rmsd) != int and type(b4_rmsd) != float) or not math.isfinite(b4_rmsd) or b4_rmsd < 0:
+        raise ValueError("before['rmsd'] must be a finite number >= 0 to run compare_stage_metrics(), numpy types do not pass this ValueError")
+    if type(b4_contacts) != int or b4_contacts < 0:
+        raise ValueError("before['contacts'] must be an int >= 0 to run compare_stage_metrics(), numpy types do not pass this ValueError")
+    if (type(af_rmsd) != int and type(af_rmsd) != float) or not math.isfinite(af_rmsd) or af_rmsd < 0:
+        raise ValueError("after['rmsd'] must be a finite number >= 0 to run compare_stage_metrics(), numpy types do not pass this ValueError")
+    if type(af_contacts) != int or af_contacts < 0:
+        raise ValueError("after['contacts'] must be an int >= 0 to run compare_stage_metrics(), numpy types do not pass this ValueError")
+
+    rmsd_delta = af_rmsd - b4_rmsd
+    contacts_delta = af_contacts - b4_contacts
+
+    if abs(rmsd_delta) <= atol:
+        accuracy_change = 'tied'
+    elif rmsd_delta < 0:
+        accuracy_change = 'improved'
+    elif rmsd_delta > 0:
+        accuracy_change = 'worsened'
+
+    metrics_dict = {'rmsd_delta': rmsd_delta,
+                    'contacts_delta': contacts_delta,
+                    'accuracy_change': accuracy_change}
+
+    return metrics_dict
 
 
 # Task: T2
