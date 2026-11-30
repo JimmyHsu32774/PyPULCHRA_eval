@@ -19,7 +19,7 @@ def find_close_pairs(coords: list[list[float]], cutoff: float, excluded_pairs: s
         clash_arr: ndarray = an array of shape (m, 2) containing the indices of two atoms that are closer than the cutoff distance and are not in the excluded_pairs set.
     Reasoning:
         1. Input validation: The function first checks if the cutoff is a finite positive number and if the coords input is a 2D array with shape (n, 3) and contains finite values. If any of these checks fail, a ValueError is raised.
-        2. Distance calculation: The function iterates through all unique pairs of atoms (i, j) where i < j. For each pair, it checks if the pair is in the excluded_pairs set.
+        2. Distance calculation: The function uses a KDtree which is faster than checking every atom pair - it splits up the space into chunks (represented by a tree) and only checks atoms within chunks and it's neighboring chunks. Atoms that are far apart are not checked for clashes.
         3. If the pair is not excluded, it calculates the squared distance between the two atoms using the Euclidean distance formula. If the squared distance is less than the square of the cutoff, the pair is added to the clash_list.
         4. Finally, the function returns the clash_list containing all pairs of atoms that are closer than the cutoff distance and not excluded.
     """
