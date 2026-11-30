@@ -47,7 +47,6 @@ def parse_backbone_library(path=REFERENCE_ARCHIVE):
 RESIDUE_TYPE_NAMES = ['GLY', 'ALA', 'SER', 'CYS', 'VAL', 'THR', 'ILE', 'PRO', 'MET', 'ASP',
                       'ASN', 'LEU', 'LYS', 'GLU', 'GLN', 'ARG', 'HIS', 'PHE', 'TYR', 'TRP']
 
-# Author: Tiffany
 def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True, 
                             coords_path=REFERENCE_ARCHIVE, heavy_atoms_path=HEAVY_ATOMS_FILE):
     """Read the side-chain bins, coordinates and atom names."""
