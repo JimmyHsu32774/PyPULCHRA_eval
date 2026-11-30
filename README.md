@@ -94,4 +94,4 @@ Run the tests with `python -m pytest -q tests`.
 
 I1 `run_reconstruction` in `pypulchra/reconstruct.py` is already present. I5 `make_stage_adapters(implementations, libraries, trace_sink)` in `pypulchra/stages.py` connects candidate generation, selection and assembly through the existing `make_stages`. Migrated functions retain `Author: Jimmy`; tests are marked as written by Codex.
 
-The existing `run.py` and `run_C.py` commands remain the entry points. Separate I3 `run_one_protein` and T6 `run_c_reference` wrappers are excluded. Yitian's evaluation functions remain available. J7, the heavy-atom reader and the I5 geometry/assembly helpers are implemented. See [remaining validation work](UNFINISHED_TASKS.md#integration-dependencies).
+The existing `run.py` and `run_C.py` commands remain the entry points. Separate I3 `run_one_protein` and T6 `run_c_reference` wrappers are excluded. Yitian's evaluation functions remain available. J7, the heavy-atom reader and the I5 geometry/assembly helpers are implemented. See [unfinished tasks](UNFINISHED_TASKS.md).
