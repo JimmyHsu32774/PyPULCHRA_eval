@@ -1,6 +1,6 @@
 # PyPULCHRA
 
-Rebuild a protein backbone from C-alpha coordinates. Run these commands from the `PyPULCHRA_integrate` directory.
+Rebuild a protein backbone from C-alpha coordinates. Run these commands from the `PyPULCHRA_eval-main` directory.
 
 Create the environment once. On your next run, just activate it.
 
@@ -45,6 +45,29 @@ python run_C.py data/demo/Input data/demo/output/C_optimized --optimize-ca
 
 Compare the CA atoms in `1ubq_backbone_optimized.pdb` and `C_optimized/y7_1ubq_ca.pdb` under `data/demo/output/`. The C runner keeps the input filename and also rebuilds side chains. For 1UBQ, its blank chain field corresponds to chain A.
 
+### Rebuild side chains
+
+Add `--sidechains` to rebuild all heavy atoms. The default still writes only the backbone.
+
+```bash
+python run.py reconstruct --input data/demo/Input/y7_1ubq_ca.pdb --output results/1ubq_full.pdb --sidechains
+```
+
+Add `--optimize-ca` for CA optimization. Add `--correct-sidechains` to run the team's C7 correction. Correction is off by default; C7 has not been shown to match the original C correction.
+
+To inspect which candidates were available and selected, use J7. This runs the reconstruction once and returns the pre-correction candidate records.
+
+```python
+from pypulchra.function import read_ca_record
+from pypulchra.reconstruct import capture_candidate_trace
+from pypulchra.stages import ReconstructionEngine
+
+ca = read_ca_record("data/demo/Input/y7_1ubq_ca.pdb")
+engine = ReconstructionEngine()
+records = capture_candidate_trace(engine, ca, {"correct_sidechains": False}, "nearest_bin")
+print(records[0]["residue_key"], records[0]["selected_id"])
+```
+
 ### Use another PDB
 
 ```bash
@@ -65,3 +88,10 @@ python run_C.py data/Input results/C_optimized --optimize-ca
 For a run with optimization off, omit `--optimize-ca` from both commands and use `results/Python/` and `results/C/` as the output directories.
 
 Run the tests with `python -m pytest -q tests`.
+
+
+### Jimmy's integration functions
+
+I1 `run_reconstruction` in `pypulchra/reconstruct.py` is already present. I5 `make_stage_adapters(implementations, libraries, trace_sink)` in `pypulchra/stages.py` connects candidate generation, selection and assembly through the existing `make_stages`. Migrated functions retain `Author: Jimmy`; tests are marked as written by Codex.
+
+The existing `run.py` and `run_C.py` commands remain the entry points. Separate I3 `run_one_protein` and T6 `run_c_reference` wrappers are excluded. Yitian's evaluation functions remain available. J7, the heavy-atom reader and the I5 geometry/assembly helpers are implemented. See [remaining validation work](UNFINISHED_TASKS.md#integration-dependencies).

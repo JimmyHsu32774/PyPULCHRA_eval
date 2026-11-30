@@ -1,37 +1,54 @@
 # Unfinished tasks and the 1UBQ demo
 
-The Python command rebuilds the backbone. The 76 residues in the 1UBQ demo yield 305 backbone atoms. The following 8 functions contain only `pass` and have no assigned author.
+The default Python command rebuilds the backbone (305 atoms for 1UBQ). With `--sidechains`, it rebuilds 602 heavy atoms. The following seven functions contain only `pass`. Blank Author cells mean no author is explicitly named beside that function; task prefixes and enclosing functions are not used to infer ownership.
 
-| Task | Function | File |
-|---|---|---|
-| J1 | `angular_error_deg(a, b, period=360.0)` | [function.py](pypulchra/function.py) |
-| J7 | `capture_candidate_trace(engine, ca_record, options, scope)` | [reconstruct.py](pypulchra/reconstruct.py) |
-| C2 | `pair_overlap_energy(coords_a, coords_b, cutoff)` | [clashes.py](pypulchra/clashes.py) |
-| C3 | `icm_sweep(states, unary_costs, pairwise_costs)` | [clashes.py](pypulchra/clashes.py) |
-| C4 | `compare_stage_metrics(before, after, atol=1e-10)` | [evaluate.py](pypulchra/evaluate.py) |
-| T2 | `summarize_recovery(labels)` | [evaluate.py](pypulchra/evaluate.py) |
-| T3 | `paired_metric_summary(before, after, atol=1e-10)` | [evaluate.py](pypulchra/evaluate.py) |
-| T5 | `evaluate_chi1(reference_atoms, predicted_atoms, definitions, angle_fn, error_fn, tolerance=40.0)` | [evaluate.py](pypulchra/evaluate.py) |
+| Task | Function | File | Author |
+|---|---|---|---|
+| J1 | `angular_error_deg(a, b, period=360.0)` | [function.py](pypulchra/function.py) |  |
+| C2 | `pair_overlap_energy(coords_a, coords_b, cutoff)` | [clashes.py](pypulchra/clashes.py) |  |
+| C3 | `icm_sweep(states, unary_costs, pairwise_costs)` | [clashes.py](pypulchra/clashes.py) |  |
+| C4 | `compare_stage_metrics(before, after, atol=1e-10)` | [evaluate.py](pypulchra/evaluate.py) |  |
+| T2 | `summarize_recovery(labels)` | [evaluate.py](pypulchra/evaluate.py) |  |
+| T3 | `paired_metric_summary(before, after, atol=1e-10)` | [evaluate.py](pypulchra/evaluate.py) |  |
+| T5 | `evaluate_chi1(reference_atoms, predicted_atoms, definitions, angle_fn, error_fn, tolerance=40.0)` | [evaluate.py](pypulchra/evaluate.py) |  |
 
 The original task list also includes T1 `perturb_ca`, T4 `build_experiment_plan` and T7 `run_experiment_batch`. These functions and `experiment.py` are absent from this copy.
+
+J7 `capture_candidate_trace` and the standalone `parse_heavy_atoms_library` are now implemented under Jimmy's task assignment.
 
 ## Evaluation functions added by Yitian
 
 `function.py` now provides Y1 `match_atom_keys`, Y2 `coordinate_rmsd`, and Y3 `dihedral_degrees`. `evaluate.py` provides J2 `choose_oracle`, J3 `classify_selection`, I2 `evaluate_candidate_pool`, and the two I3 callbacks `evaluate_stages` and `evaluate_pools`.
 
-The implementations retain Yitian Xiao's notebook signatures and author comments. Shared evaluation infrastructure and migrated tests are marked as AI-assisted. The separate I3 `run_one_protein` runner is still an integration task. C7 is implemented in `reconstruct.py`; its availability does not establish parity with C.
+The implementations retain Yitian Xiao's notebook signatures and author comments. Shared evaluation infrastructure and migrated tests are marked as AI-assisted. The separate I3 `run_one_protein` runner and T6 `run_c_reference` wrapper are outside the current scope. Use the existing `run.py` and `run_C.py` entry points. C7 is implemented in `reconstruct.py`; its availability does not establish parity with C.
 
 Run `python -m pytest -q tests/test_evaluation.py` for the notebook cases and boundary checks. Native accuracy uses one backbone fit shared by backbone and side-chain atoms; Python/C parity uses no fit. Candidate scoring requires placed side-chain coordinates, stable candidate IDs, and an explicit pool scope.
 
-## Connecting side-chain stages to I1
+## Integration dependencies
 
-I1 calls CA optimization, backbone reconstruction, candidate generation, selection and correction in that order. The current CLI runs a backbone-only example and writes `result['backbone']`.
+Jimmy's I1/I5 integration, J7 capture, heavy-atom reader and full-atom command are implemented. The added code and tests were developed with Codex assistance. Existing numerical implementations by the other members remain unchanged.
 
-1. Supply `candidates(ca, backbone, options)` to `make_stages`. Use J5/J6 to build one pool per residue. A pool provides either `candidate_ids` or `candidates` with an `id` field. Leave `selected_id` unset until selection.
-2. Supply `select(backbone, pools, options)`. Return the structure and a `selected_candidate_ids` list in pool order. I1 records each choice in its pool.
-3. Supply `correct(selected, pools, options)`. To export side chains, the caller must write all atoms from `result['corrected']` with their chain, residue and atom identities. Evaluation and experiment functions need their own callers.
+| Completed function | Purpose | Author |
+|---|---|---|
+| `parse_heavy_atoms_library` | Read the original C atom names in table order. | Jimmy |
+| `build_descriptor` | Compute the three CA distance bins using Yitian's source-guided helpers. | Jimmy |
+| `frame_for_residue` | Construct the side-chain axes from the original C formulas. | Jimmy |
+| `assemble_selected_structure` | Join chosen side chains to the backbone without duplicating CA. | Jimmy |
+| `capture_candidate_trace` | Collect each residue's candidates and selection from one run. | Jimmy |
 
-The integration checks exercised C6, Y7, J5 and J6 with a test pool and selection and correction callbacks. J5/J6 still have notes about input handling and whether the candidate includes CA. Check that convention when connecting C5.
+`ReconstructionEngine` supplies the small `register_trace_sink` / `run` interface required by J7 and connects the real functions through I5. J4 records are passed to C7 using local coordinates; J7 exports placed coordinates for analysis. I1 keeps separate pre-selection and post-selection snapshots. The original backbone CLI still works, and `--sidechains` enables the full-atom path. I3/T6 execution wrappers remain excluded.
+
+The first source comparison used 1UBQ, 108L_A and 10CW_A with CA optimization and correction off. Python was run with `--sidechains`; C was run with `-coz`. Chain labels were normalized for these single-chain inputs, and coordinates were compared without fitting.
+
+| Protein | Matched heavy atoms | Side-chain RMSD (angstrom) | Largest side-chain difference (angstrom) |
+|---|---:|---:|---:|
+| 1UBQ | 602 | 0.000338 | 0.002236 |
+| 108L_A | 1295 | 0.000436 | 0.006000 |
+| 10CW_A | 1409 | 0.000291 | 0.001414 |
+
+The tests also cover both ends of a segment, chain breaks, short-segment exclusions, Gly, empty J7 input, trace snapshots, and the CLI with CA optimization and C7 enabled. J7 passes the original Notebook check. These results cover the tested proteins and settings.
+
+Remaining validation work: compare the team's C7 correction against C, run native-structure RMSD/Oracle evaluation across the chosen proteins, and finish the summary/chi1 functions above if they are needed for the report. The CA-only engine rejects `pdb_sg=True` because it has no reference side-chain centroid. PDBSG and the C5 fallback branch need separate source review. Yitian's existing evaluation callbacks remain available. C2/C3 toy optimization and model/noise extensions can remain deferred.
 
 ## Running the demo
 
