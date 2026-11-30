@@ -354,9 +354,8 @@ def assemble_selected_structure(backbone, pools, selected_ids, options):
     result['segments'] = segments
     return result
 
-
+# Written by Codex
 class ReconstructionEngine:
-    # Author: Jimmy
     def __init__(self):
         self.libraries = {
             'backbone': parse_backbone_library(),
@@ -364,16 +363,13 @@ class ReconstructionEngine:
         }
         self.trace_sink = None
 
-    # Author: Jimmy
     def register_trace_sink(self, sink):
         self.trace_sink = sink
 
-    # Author: Jimmy
     def emit(self, event):
         if self.trace_sink is not None:
             self.trace_sink(event)
 
-    # Author: Jimmy
     def run(self, ca_record, options, scope):
         opts = dict(options)
         if 'optimize_ca' not in opts:
