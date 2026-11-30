@@ -57,7 +57,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
     else:
         idx_text = idx_path.read_text(encoding='utf-8', errors='replace')
 
-    # AI-assisted
+    # written by Claude
     def parse_rotomer_stat_idx_libarary(use_residue_names=True):
         """
         Read by default rot_data_idx.h into a list in the form of [residue, bin13_1, bin13_2, 
@@ -90,7 +90,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
     else:
         coords_text = coords_path.read_text(encoding='utf-8', errors='replace')
 
-    # AI-assisted
+    # written by Claude
     def parse_rotomer_stat_coords_library():
         """
         Read by default rot_data_coords.h into a list in the form of [x, y, z]
@@ -115,9 +115,27 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
     else:
         heavy_atoms_text = heavy_atoms_path.read_text(encoding='utf-8', errors='replace')
 
-    # AI-assisted
+    # written by Claude, slight changes made by Tiffany
     def parse_heavy_atoms_library(use_residue_names=True):
-        pass
+        """Read heavy_atoms[200] from heavy_atoms.h into dict in form of {residue name: [side-chain atom names]}.
+
+        The C table has 10 slots per residue type (slot 10 * type + j - 1 holds side-chain atom j),
+        with NULL in the unused slots. Names are stripped of their padding ("CB " becomes "CB"),
+        listed in table order, which is the order of the rows in each rot_stat_coords conformer after
+        its CA anchor row. GLY gets an empty list.
+        """
+        slots = []
+        for match in re.finditer(r'NULL|"([^"]*)"', heavy_atoms_text):
+            slots.append(None if match.group(1) is None else match.group(1).strip())
+
+        heavy_atoms = {}
+        for residue_type, residue_name in enumerate(RESIDUE_TYPE_NAMES):
+            type_slots = slots[10 * residue_type:10 * residue_type + 10]
+            if use_residue_names:
+                heavy_atoms[residue_name] = [name for name in type_slots if name is not None]
+            else:
+                heavy_atoms[residue_type] = [name for name in type_slots if name is not None]
+        return heavy_atoms
 
     return {
         'version': 'PULCHRA 3.07',
