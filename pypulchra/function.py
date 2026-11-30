@@ -199,7 +199,7 @@ def read_ca_record(path):
                 continue
             key = atoms[0]['key']
             if key in seen:
-                raise ValueError(f'Duplicate CA atom: {key}')
+                raise ValueError(f'More than one CA atom: {key}')
             if previous is None or key[0] != previous[0] or key[1] - previous[1] not in (0, 1):
                 segments.append([])
             segments[-1].append(len(keys))

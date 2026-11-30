@@ -178,7 +178,7 @@ def optimize_ca_coordinates(ca, resnames, max_iterations=100, max_shift=3.0, det
         'direction_norm': final_norm,
         'method': 'PULCHRA_legacy_energy_and_line_search',
         'seed': seed,
-        'rng': 'Park-Miller (matches supplied macOS C runtime)'
+        'rng': 'Park-Miller'
     }
     return coords, info
 

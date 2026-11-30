@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import numpy as np
 
 REFERENCE_ARCHIVE = Path(__file__).resolve().parents[1] / 'reference' / 'c-headers.zip'
+HEAVY_ATOMS_FILE = REFERENCE_ARCHIVE.parent / 'heavy_atoms.h'
 
 # Author: Yitian
 def parse_backbone_library(path=REFERENCE_ARCHIVE):
@@ -46,9 +47,10 @@ def parse_backbone_library(path=REFERENCE_ARCHIVE):
 RESIDUE_TYPE_NAMES = ['GLY', 'ALA', 'SER', 'CYS', 'VAL', 'THR', 'ILE', 'PRO', 'MET', 'ASP',
                       'ASN', 'LEU', 'LYS', 'GLU', 'GLN', 'ARG', 'HIS', 'PHE', 'TYR', 'TRP']
 
-def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, coords_path=REFERENCE_ARCHIVE, heavy_atoms_path=REFERENCE_ARCHIVE):
-    """ Read in files for rotomer statistical index and coords to create libraries 
-    TODO: add heavy_atoms.h file, implement parse_heavy_atoms_library(), error checking"""
+# Author: Tiffany
+def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True, 
+                            coords_path=REFERENCE_ARCHIVE, heavy_atoms_path=HEAVY_ATOMS_FILE):
+    """Read the side-chain bins, coordinates and atom names."""
     idx_path = Path(idx_path)
     if idx_path.suffix.lower() == '.zip':
         with ZipFile(idx_path) as archive:
@@ -88,7 +90,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, coords_path=REFERENCE_AR
     else:
         coords_text = coords_path.read_text(encoding='utf-8', errors='replace')
 
-    # written by Claude
+    # AI-assisted
     def parse_rotomer_stat_coords_library():
         """
         Read by default rot_data_coords.h into a list in the form of [x, y, z]
@@ -136,8 +138,45 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, coords_path=REFERENCE_AR
         'version': 'PULCHRA 3.07',
         'idx_source_path': str(idx_path.absolute()),
         'coords_source_path': str(coords_path.absolute()),
-        'heavy_atoms_source_path': str(heavy_atoms_path.absolute()),
-        'rot_stat_idx': parse_rotomer_stat_idx_libarary(),
+        'heavy_atoms_source_path': str(Path(heavy_atoms_path).absolute()),
+        'includes_ca_anchor': True,
+        'rot_stat_idx': parse_rotomer_stat_idx_libarary(use_residue_names),
         'rot_stat_coords': parse_rotomer_stat_coords_library(),
-        'heavy_atoms': parse_heavy_atoms_library(),
+        'heavy_atoms': parse_heavy_atoms_library(use_residue_names, heavy_atoms_path),
     }
+
+
+# Author: Jimmy
+def parse_heavy_atoms_library(use_residue_names=True, path=HEAVY_ATOMS_FILE):
+    file_path = Path(path)
+    if file_path.suffix.lower() == '.zip':
+        with ZipFile(file_path) as zf:
+            data = zf.read('reference/heavy_atoms.h')
+            text = data.decode('utf-8')
+    else:
+        with open(file_path, 'r') as f:
+            text = f.read()
+
+    after_name = text.split('heavy_atoms[200]', 1)[1]
+    after_brace = after_name.split('{', 1)[1]
+    block = after_brace.split('}', 1)[0]
+
+    slots = re.findall(r'"[^"]*"|NULL', block)
+
+    atoms = {}
+    for i in range(len(RESIDUE_TYPE_NAMES)):
+        if use_residue_names:
+            key = RESIDUE_TYPE_NAMES[i]
+        else:
+            key = i
+
+        atom_list = []
+        start = i * 10
+        end = start + 10
+        for slot in slots[start:end]:
+            if slot != 'NULL':
+                name = slot.replace('"', '').strip()
+                atom_list.append(name)
+        atoms[key] = atom_list
+
+    return atoms

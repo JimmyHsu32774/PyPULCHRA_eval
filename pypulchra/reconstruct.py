@@ -451,8 +451,42 @@ def place_candidate(local_coords: list[list[int]], origin: list[int], axes: NDAr
 
 
 # Task: J7
+# Author: Jimmy
 def capture_candidate_trace(engine, ca_record, options, scope):
-    pass
+    if len(ca_record['atom_keys']) == 0:
+        return []
+
+    events = []
+    def save_event(e):
+        events.append(e)
+
+    engine.register_trace_sink(save_event)
+    engine.run(ca_record, options, scope)
+
+    records = []
+    for event in events:
+        if event['stage'] == 'selected':
+            record = deepcopy(event)
+            placed = deepcopy(record['candidates'])
+
+            names = []
+            if len(placed) > 0:
+                names = placed[0]['atom_names']
+
+            for cand in placed:
+                if cand['atom_names'] != names or len(names) != len(cand['global_coords']):
+                    raise ValueError('Candidate atom names and placed coordinates must agree')
+                cand['local_coords'] = cand['global_coords']
+
+            summary = assemble_candidate_record(
+                record['residue_key'], placed, record['selected_id'], record['scope']
+            )
+            record.update(summary)
+            record['atom_names'] = names
+            records.append(record)
+
+    return records
+
 
 # Task: C5
 # Author: Tiffany
