@@ -1,7 +1,7 @@
 from functools import partial
 
 from .optimize import optimize_ca_stage
-from .reconstruct import rebuild_backbone
+from .reconstruct import rebuild_backbone, retrieve_rotamers, select_original_candidate
 
 
 # Author: Jimmy
@@ -13,7 +13,7 @@ def _backbone_stage(library, ca_record, options):
 
 
 # Author: Jimmy
-def make_stages(backbone_library, candidates, select, correct):
+def make_stages(backbone_library, rotomer_libraries, candidates, select, correct):
     """Connect C6 and Y7 to the supplied side-chain stages."""
     return {
         'optimize_ca': optimize_ca_stage,

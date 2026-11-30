@@ -46,8 +46,7 @@ def parse_backbone_library(path=REFERENCE_ARCHIVE):
 RESIDUE_TYPE_NAMES = ['GLY', 'ALA', 'SER', 'CYS', 'VAL', 'THR', 'ILE', 'PRO', 'MET', 'ASP',
                       'ASN', 'LEU', 'LYS', 'GLU', 'GLN', 'ARG', 'HIS', 'PHE', 'TYR', 'TRP']
 
-def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True, 
-                            coords_path=REFERENCE_ARCHIVE, heavy_atoms_path=REFERENCE_ARCHIVE):
+def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, coords_path=REFERENCE_ARCHIVE, heavy_atoms_path=REFERENCE_ARCHIVE):
     """ Read in files for rotomer statistical index and coords to create libraries 
     TODO: add heavy_atoms.h file, implement parse_heavy_atoms_library(), error checking"""
     idx_path = Path(idx_path)
@@ -58,7 +57,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
         idx_text = idx_path.read_text(encoding='utf-8', errors='replace')
 
     # written by Claude
-    def parse_rotomer_stat_idx_libarary(use_residue_names=True):
+    def parse_rotomer_stat_idx_libarary():
         """
         Read by default rot_data_idx.h into a list in the form of [residue, bin13_1, bin13_2, 
         bin14, n_configs, pos]
@@ -77,8 +76,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
             row = [int(value) for value in match.groups()]
             if row[0] < 0:
                 break
-            if use_residue_names:
-                row[0] = RESIDUE_TYPE_NAMES[row[0]]
+            row[0] = RESIDUE_TYPE_NAMES[row[0]]
             rows.append(row)
         return rows
 
@@ -115,8 +113,8 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
     else:
         heavy_atoms_text = heavy_atoms_path.read_text(encoding='utf-8', errors='replace')
 
-    # written by Claude, slight changes made by Tiffany
-    def parse_heavy_atoms_library(use_residue_names=True):
+    # written by Claude
+    def parse_heavy_atoms_library():
         """Read heavy_atoms[200] from heavy_atoms.h into dict in form of {residue name: [side-chain atom names]}.
 
         The C table has 10 slots per residue type (slot 10 * type + j - 1 holds side-chain atom j),
@@ -131,10 +129,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
         heavy_atoms = {}
         for residue_type, residue_name in enumerate(RESIDUE_TYPE_NAMES):
             type_slots = slots[10 * residue_type:10 * residue_type + 10]
-            if use_residue_names:
-                heavy_atoms[residue_name] = [name for name in type_slots if name is not None]
-            else:
-                heavy_atoms[residue_type] = [name for name in type_slots if name is not None]
+            heavy_atoms[residue_name] = [name for name in type_slots if name is not None]
         return heavy_atoms
 
     return {
@@ -142,7 +137,7 @@ def parse_rotomer_libraries(idx_path=REFERENCE_ARCHIVE, use_residue_names=True,
         'idx_source_path': str(idx_path.absolute()),
         'coords_source_path': str(coords_path.absolute()),
         'heavy_atoms_source_path': str(heavy_atoms_path.absolute()),
-        'rot_stat_idx': parse_rotomer_stat_idx_libarary(use_residue_names),
+        'rot_stat_idx': parse_rotomer_stat_idx_libarary(),
         'rot_stat_coords': parse_rotomer_stat_coords_library(),
-        'heavy_atoms': parse_heavy_atoms_library(use_residue_names),
+        'heavy_atoms': parse_heavy_atoms_library(),
     }

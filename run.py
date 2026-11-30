@@ -4,19 +4,20 @@ import argparse
 from pathlib import Path
 
 from pypulchra.function import read_ca_record, write_backbone_pdb
-from pypulchra.library import parse_backbone_library
+from pypulchra.library import parse_backbone_library, parse_rotomer_libraries
 from pypulchra.reconstruct import run_reconstruction
 from pypulchra.stages import keep_backbone, make_stages, skip_candidates, skip_correction
 
 ROOT = Path(__file__).resolve().parent
 
 
-# Written by Codex.
-def run_backbone(input_path, output_path, optimize_ca=False):
+# Written by Codex, small edit by Tiffay to add rotomer_libraries and reconstruct options
+def run_backbone(input_path, output_path, optimize_ca=False, scope="retrieved_bins", pdb_sg=False):
     ca = read_ca_record(input_path)
-    library = parse_backbone_library()
-    stages = make_stages(library, skip_candidates, keep_backbone, skip_correction)
-    options = {'optimize_ca': optimize_ca, 'correct_sidechains': False}
+    backbone_library = parse_backbone_library()
+    rotomer_libraries = parse_rotomer_libraries()
+    stages = make_stages(backbone_library, rotomer_libraries, skip_candidates, keep_backbone, skip_correction)
+    options = {'optimize_ca': optimize_ca, 'scope': scope, 'pdb_sg': pdb_sg, 'correct_sidechains': False}
     result = run_reconstruction(ca, options, stages)
     if not result['backbone']['atom_keys']:
         raise ValueError('No segment has the five CA atoms needed to rebuild a backbone')
