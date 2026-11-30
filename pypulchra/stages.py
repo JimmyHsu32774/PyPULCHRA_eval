@@ -17,30 +17,22 @@ from .reconstruct import (
 
 
 # Author: Jimmy
-def _backbone_stage(library, ca_record, options, rebuild=rebuild_backbone):
-    # only pass options that Y7 needs
-    keys = ['include_ca', 'library_version', 'source_commit']
-    backbone_options = {}
-    for key in keys:
-        if key in options:
-            backbone_options[key] = options[key]
-    return rebuild(ca_record, library, backbone_options)
-
-
-# Author: Jimmy
 def make_stages(backbone_library, candidates, select, correct,
                 optimize=optimize_ca_stage, rebuild=rebuild_backbone):
     def run_backbone(ca_record, options):
-        return _backbone_stage(backbone_library, ca_record, options, rebuild=rebuild)
+        backbone_options = {}
+        for key in ('include_ca', 'library_version', 'source_commit'):
+            if key in options:
+                backbone_options[key] = options[key]
+        return rebuild(ca_record, backbone_library, backbone_options)
 
-    stages = {
+    return {
         'optimize_ca': optimize,
         'backbone': run_backbone,
         'candidates': candidates,
         'select': select,
         'correct': correct,
     }
-    return stages
 
 
 # Author: Jimmy
@@ -62,46 +54,9 @@ def skip_correction(selected, pools, options):
 
 
 # Author: Jimmy
-def _trace_stage(trace_sink, libraries, stage, options, **records):
-    if 'source_version' in options:
-        source_version = options['source_version']
-    else:
-        source_version = options.get('source_commit')
-
-    lib_versions = {}
-    for name in libraries:
-        lib_versions[name] = libraries[name]['version']
-
-    event = {
-        'stage': stage,
-        'options': options,
-        'source_version': source_version,
-        'library_versions': lib_versions,
-    }
-    for k, v in records.items():
-        event[k] = v
-
-    # copy it so later changes don't affect the trace
-    trace_sink(deepcopy(event))
-
-
-# Author: Jimmy
-def _run_with_trace(stage, function, trace, *args):
-    result = function(*args)
-    if result is None:
-        raise NotImplementedError(f'{stage} must return a result, including when disabled')
-    options = args[-1]
-    trace(stage, options, result=result)
-    return result
-
-
-# Author: Jimmy
 def _candidate_adapter(implementations, library, trace, ca, backbone, options):
     pools = []
-
-    rebuilt = set()
-    for key in backbone['atom_keys']:
-        rebuilt.add(tuple(key[:3]))
+    rebuilt = {tuple(key[:3]) for key in backbone['atom_keys']}
 
     for segment in ca['segments']:
         for row in segment:
@@ -121,10 +76,9 @@ def _candidate_adapter(implementations, library, trace, ca, backbone, options):
             candidates = []
             for entry in retrieved:
                 candidate = deepcopy(entry)
-                coords = implementations['place_candidate'](
+                candidate['global_coords'] = implementations['place_candidate'](
                     candidate['local_coords'], origin, axes
                 )
-                candidate['global_coords'] = coords
                 candidates.append(candidate)
                 trace('placement', options, residue_key=residue_key, candidate=candidate)
 
@@ -149,24 +103,16 @@ def _selection_adapter(implementations, trace, backbone, pools, options):
     selected_ids = []
 
     for pool in selected_pools:
-        cands_copy = deepcopy(pool['candidates'])
-        origin_info = {'origin': deepcopy(pool['origin'])}
-        decision = implementations['select_original_candidate'](cands_copy, origin_info, options)
-
+        candidates = deepcopy(pool['candidates'])
+        context = {'origin': deepcopy(pool['origin'])}
+        decision = implementations['select_original_candidate'](candidates, context, options)
         if decision is None:
             raise NotImplementedError('C5 must return a selection decision')
 
         chosen = decision['selected_id']
-        ids = []
-        for candidate in pool['candidates']:
-            ids.append(candidate['id'])
-
-        if len(ids) == 0:
-            if chosen is not None:
-                raise ValueError('Selected candidate is outside the pool')
-        else:
-            if chosen not in ids:
-                raise ValueError('Selected candidate is outside the pool')
+        ids = [candidate['id'] for candidate in pool['candidates']]
+        if chosen not in (ids or [None]):
+            raise ValueError('Selected candidate is outside the pool')
 
         pool['selected_id'] = chosen
         pool['decision_trace'] = deepcopy(decision['decision_trace'])
@@ -208,60 +154,71 @@ def make_stage_adapters(implementations, libraries, trace_sink):
         'assemble_selected_structure',
     ]
     for name in required:
-        if name not in implementations or not callable(implementations[name]):
+        if not callable(implementations.get(name)):
             raise ValueError(f'Missing implementation: {name}')
 
-    for name in ['backbone', 'sidechain']:
-        if name not in libraries or not libraries[name] or not libraries[name].get('version'):
+    for name in ('backbone', 'sidechain'):
+        library = libraries.get(name)
+        if not library or not library.get('version'):
             raise ValueError(f'Missing library: {name}')
 
     if not callable(trace_sink):
         raise ValueError('trace_sink must be callable')
 
-    impls = implementations.copy()
-    libs = libraries.copy()
+    implementations = implementations.copy()
+    libraries = libraries.copy()
 
     def trace(stage, options, **records):
-        _trace_stage(trace_sink, libs, stage, options, **records)
+        event = {
+            'stage': stage,
+            'options': options,
+            'source_version': options.get('source_version', options.get('source_commit')),
+            'library_versions': {name: library['version'] for name, library in libraries.items()},
+        }
+        event.update(records)
+        trace_sink(deepcopy(event))
 
     def candidate_stage(ca, backbone, options):
-        return _candidate_adapter(impls, libs['sidechain'], trace, ca, backbone, options)
+        return _candidate_adapter(implementations, libraries['sidechain'], trace, ca, backbone, options)
 
     def selection_stage(backbone, pools, options):
-        return _selection_adapter(impls, trace, backbone, pools, options)
+        return _selection_adapter(implementations, trace, backbone, pools, options)
 
     def correction_stage(selected, pools, options):
-        return _correction_adapter(impls['correct_structure_stage'], selected, pools, options)
+        return _correction_adapter(implementations['correct_structure_stage'], selected, pools, options)
 
     stages = make_stages(
-        libs['backbone'],
+        libraries['backbone'],
         candidate_stage,
         selection_stage,
         correction_stage,
-        optimize=impls['optimize_ca_stage'],
-        rebuild=impls['rebuild_backbone'],
+        optimize=implementations['optimize_ca_stage'],
+        rebuild=implementations['rebuild_backbone'],
     )
 
-    def wrap_with_trace(stage_name, fn):
-        def wrapped(*args):
-            return _run_with_trace(stage_name, fn, trace, *args)
-        return wrapped
+    def with_trace(name, stage):
+        def run(*args):
+            result = stage(*args)
+            if result is None:
+                raise NotImplementedError(f'{name} must return a result, including when disabled')
+            # All three stages take options as their last argument.
+            trace(name, args[-1], result=result)
+            return result
+        return run
 
-    for name in ['optimize_ca', 'backbone', 'correct']:
-        stages[name] = wrap_with_trace(name, stages[name])
+    for name in ('optimize_ca', 'backbone', 'correct'):
+        stages[name] = with_trace(name, stages[name])
 
     return stages
 
 
 # Author: Jimmy
 def _residue_window(ca_record, row_index):
-    # get CA[i-2:i+2] inside the segment
     for segment in ca_record['segments']:
         if row_index in segment:
             pos = segment.index(row_index)
-            all_coords = np.asarray(ca_record['coords'])
-            seg_coords = all_coords[segment]
-            extended = _extend_ca_trace(seg_coords)
+            coords = np.asarray(ca_record['coords'])[segment]
+            extended = _extend_ca_trace(coords)
             return extended[pos:pos + 4]
     raise ValueError('CA row is not in a segment')
 
@@ -269,16 +226,13 @@ def _residue_window(ca_record, row_index):
 # Author: Jimmy
 def build_descriptor(ca_record, row_index, options):
     window = _residue_window(ca_record, row_index)
-    bins = _trace_bins(window)
-    return list(bins[0])
+    return list(_trace_bins(window)[0])
 
 
 # Author: Jimmy
 def frame_for_residue(ca_record, backbone, row_index, options):
     window = _residue_window(ca_record, row_index)
-    previous = window[1]
-    current = window[2]
-    following = window[3]
+    previous, current, following = window[1:4]
 
     axis1 = following - previous
     axis2 = np.cross(following - current, current - previous)
@@ -298,9 +252,7 @@ def assemble_selected_structure(backbone, pools, selected_ids, options):
         raise ValueError('pools and selected_ids must have the same length')
 
     choices = {}
-    for i in range(len(pools)):
-        pool = pools[i]
-        chosen = selected_ids[i]
+    for pool, chosen in zip(pools, selected_ids):
         for candidate in pool['candidates']:
             if candidate['id'] == chosen:
                 res_key = tuple(pool['residue_key'])
@@ -315,8 +267,7 @@ def assemble_selected_structure(backbone, pools, selected_ids, options):
 
     for segment in backbone['segments']:
         start = len(keys)
-        for pos in range(len(segment)):
-            row = segment[pos]
+        for pos, row in enumerate(segment):
             key = tuple(backbone['atom_keys'][row])
             residue = key[:3]
             name = backbone['residue_names'][row]
@@ -325,26 +276,24 @@ def assemble_selected_structure(backbone, pools, selected_ids, options):
             names.append(name)
             coords.append(backbone['coords'][row])
 
-            # check if this is the last atom of the residue
-            is_last = False
-            if pos == len(segment) - 1:
-                is_last = True
-            else:
+            # Append the side chain after the last backbone atom of this residue.
+            if pos + 1 < len(segment):
                 next_row = segment[pos + 1]
                 next_key = backbone['atom_keys'][next_row]
-                if tuple(next_key[:3]) != residue:
-                    is_last = True
+                if tuple(next_key[:3]) == residue:
+                    continue
+            if residue not in choices:
+                continue
 
-            if is_last and residue in choices:
-                candidate = choices[residue]
-                atom_names = candidate['atom_names']
-                global_coords = candidate['global_coords']
-                if len(atom_names) != len(global_coords):
-                    raise ValueError('atom_names and global_coords length mismatch')
-                for j in range(len(atom_names)):
-                    keys.append(residue + (atom_names[j],))
-                    names.append(name)
-                    coords.append(global_coords[j])
+            candidate = choices[residue]
+            atom_names = candidate['atom_names']
+            global_coords = candidate['global_coords']
+            if len(atom_names) != len(global_coords):
+                raise ValueError('atom_names and global_coords length mismatch')
+            for atom, xyz in zip(atom_names, global_coords):
+                keys.append(residue + (atom,))
+                names.append(name)
+                coords.append(xyz)
 
         segments.append(list(range(start, len(keys))))
 
@@ -353,6 +302,7 @@ def assemble_selected_structure(backbone, pools, selected_ids, options):
     result['coords'] = np.array(coords).reshape(-1, 3)
     result['segments'] = segments
     return result
+
 
 # Written by Codex
 class ReconstructionEngine:
