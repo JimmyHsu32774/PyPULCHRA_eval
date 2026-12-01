@@ -547,8 +547,11 @@ def select_original_candidate(candidates, context, options):
     tied_candidate_ids = []
     scanned_candidates = []
 
-    # only compare first 2 candidates in accordance w/ original code, may modify later using options
-    for candidate in candidates[:2]: 
+    # only compare all conformers of first 2 bins in accordance w/ original code, may modify later using options
+    for candidate in candidates:
+        if candidate.get("library_order") > 1:
+            break
+
         side_chain_coords = np.asarray(candidate['global_coords'], dtype=float)
         points_in_centroid = len(side_chain_coords) + 1   # side-chain atoms + CA anchor point
         # find center by avg coords by num of side chain atoms
